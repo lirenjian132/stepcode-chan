@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="StepCode 娘启动动画与角色状态交互原型">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <title>StepCode 娘 · 交互原型</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" data-state="idle">
+    <div class="workshop" aria-hidden="true">
+      <div class="workshop-grid"></div>
+      <div class="ambient ambient-a"></div>
+      <div class="ambient ambient-b"></div>
+      <div class="particles" id="particles"></div>
+      <div class="horizon"></div>
+    </div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">S</span>
+        <span>StepCode</span>
+      </div>
+      <div class="topbar-status">
+        <span class="status-dot"></span>
+        <span id="statusText">空闲</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="soundButton" class="ghost-button" type="button" aria-pressed="false">声音：关</button>
+        <button id="replayButton" class="ghost-button" type="button">重播启动</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="chat-panel" aria-label="模拟 StepCode 工作台">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">StepCode Workspace</p>
+            <h1>今天想构建什么？</h1>
+          </div>
+          <span class="model-chip">step / step-5</span>
+        </div>
+
+        <div class="messages">
+          <article class="message user-message">
+            <span class="avatar">你</span>
+            <div>
+              <p>帮我把这个启动动画变成可交互原型。</p>
+              <small>刚刚</small>
+            </div>
+          </article>
+          <article class="message assistant-message">
+            <span class="avatar assistant-avatar">S</span>
+            <div>
+              <p>已完成。现在可以切换角色状态，查看她如何回应思考、执行、等待、完成、报错、夜晚和聆听。</p>
+              <div class="message-tags">
+                <span>启动动画</span>
+                <span>角色状态</span>
+                <span>背景反馈</span>
+              </div>
+              <small>StepCode 娘</small>
+            </div>
+          </article>
+        </div>
+
+        <div class="composer">
+          <textarea aria-label="消息输入框" placeholder="继续描述你的想法…" rows="2"></textarea>
+          <div class="composer-footer">
+            <span>Enter 发送 · Shift + Enter 换行</span>
+            <button type="button" class="send-button">发送</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="character-zone" aria-label="StepCode 娘角色区">
+        <div class="character-halo"></div>
+        <img class="character-video" src="../video/alpha/shot02.webp" alt="StepCode 娘，冰蓝长发，白色机能外套，托着五层全息核心并持终端绘图笔">
+        <div class="state-bubble" id="stateBubble">阶跃，开始创造。</div>
+        <div class="stairs" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="voice-rings" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+      </aside>
+    </main>
+
+    <nav class="state-switcher" aria-label="角色状态切换">
+      <button type="button" data-state="idle" class="active">空闲</button>
+      <button type="button" data-state="thinking">思考</button>
+      <button type="button" data-state="working">执行</button>
+      <button type="button" data-state="waiting">等待</button>
+      <button type="button" data-state="done">完成</button>
+      <button type="button" data-state="error">报错</button>
+      <button type="button" data-state="night">夜晚</button>
+      <button type="button" data-state="listening">聆听</button>
+    </nav>
+
+    <section class="startup" id="startup" aria-label="启动动画" aria-live="polite">
+      <div class="startup-grid"></div>
+      <div class="startup-particles" id="startupParticles" aria-hidden="true"></div>
+      <div class="startup-scanline" aria-hidden="true"></div>
+      <img class="startup-clip clip-01" src="../video/alpha/shot01.webp" alt="">
+      <img class="startup-clip clip-02" src="../video/alpha/shot02.webp" alt="">
+      <img class="startup-clip clip-03" src="../video/alpha/shot03.webp" alt="">
+      <img class="startup-clip clip-04" src="../video/alpha/shot04.webp" alt="">
+      <div class="startup-stairs" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="startup-wordmark"><span>StepCode</span></div>
+      <div class="startup-workspace" aria-hidden="true">
+        <div class="mini-sidebar"></div>
+        <div class="mini-lines"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="startup-status-card">
+        <span>StepCode</span>
+        <small>step / step-5 · 已连接</small>
+      </div>
+      <div class="startup-welcome">阶跃，开始创造。</div>
+      <button class="skip-button" id="skipButton" type="button">跳过 <kbd>Esc</kbd></button>
+      <div class="startup-progress"><span id="startupProgress"></span></div>
+      <p class="startup-caption" id="startupCaption">她正在醒来…</p>
+    </section>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

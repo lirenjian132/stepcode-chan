@@ -1,0 +1,1 @@
+window.stepThinkMeta = {"name": "think", "frame": {"w": 586, "h": 880, "fps": 12.0, "frames": 60}, "figure": {"x0": 22, "y0": 30, "x1": 564, "y1": 860}, "feet": {"x": 0.5, "y": 0.966}, "face": {"x": 0.46, "y": 0.157, "eyeChin": 0.04}};

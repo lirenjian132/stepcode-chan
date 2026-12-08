@@ -1,0 +1,119 @@
+/* StepCode 娘 · 接进 StepCode 时追加的样式（由 stepchan/board.py 拼在「作用域化之后的 panel.css / startup.css」后面）
+   分两段：
+   「宿主界面」改 StepCode 自己的元素，一律挂在 <html data-stepchan> 下——背景板没挂上时一条都不生效；
+   「背景板」覆盖原型里的几条规则，让舞台在宿主界面里站得住：舞台铺满窗口、排在宿主界面后面，动画层压在最上面。 */
+
+/* ================= 宿主界面 ================= */
+
+/* 启动期间宿主界面整块看不见、点不到（动画层在上面；键盘焦点由 startup.js 经宿主适配把 #root 设成 inert 挡掉） */
+html.is-starting[data-stepchan] #root {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 入场时宿主界面的四块各自错峰淡入（startup.js 经宿主适配取到它们）：轮到之前先藏着，不能跟着容器一起先露出来。
+   只藏不透明度、不加位移——宿主的这几块上不替它做主。is-starting 一撤这条就失效 */
+html.is-starting[data-stepchan] .app > .sidebar,
+html.is-starting[data-stepchan] .main > .session-header,
+html.is-starting[data-stepchan] .main > #stream,
+html.is-starting[data-stepchan] .main > .composer-zone {
+  opacity: 0;
+}
+
+/* 主区卡片和它的父容器底色透明，露出后面的深空舞台（父容器那一层是半透明的，不改它整个舞台都会被压暗）；
+   侧栏有它自己的半透明底色，星点会从它后面隐约透出来。会话头改玻璃，内容从它下面滚过时字还看得清 */
+html[data-stepchan] .app,
+html[data-stepchan] main.main { background: transparent !important; }
+html[data-stepchan] main.main > .session-header {
+  background: rgba(8, 10, 20, 0.42);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* 对话列左靠、宽度按布局公式来（变量由 board.js 写在 <html> 上；放不下角色时没有 data-stepchan-layout，对话列照旧居中 720） */
+html[data-stepchan][data-stepchan-layout="strip"] #streamInner,
+html[data-stepchan][data-stepchan-layout="strip"] #composer {
+  margin-left: var(--stepchan-gap-left, 32px) !important;
+  margin-right: auto !important;
+  max-width: var(--stepchan-chat-w, 440px) !important;
+}
+
+/* ================= 背景板 ================= */
+
+/* 容器自己不生成盒子：里面三块各按自己的层叠级别排进页面的根层叠上下文 */
+#stepchan-root { display: contents; }
+
+/* 舞台铺满窗口、排在宿主界面后面（负的 z-index 在根层叠上下文里排在普通内容之前、根背景之后）。
+   它自己不收任何点击：宿主界面没盖到的地方点下去也要穿过去 */
+#stepchan-root .stage { z-index: -1; pointer-events: none; }
+
+/* 动画层压过宿主的一切（它的弹层最大用到 1000） */
+#stepchan-root .startup { z-index: 2147483647; }
+
+/* 常驻时阶梯只留在右边角色那一片，对话列后面只有星点。分界线由 board.js 按对话列的右缘写 */
+#stepchan-root .stage__stairs {
+  clip-path: inset(0 0 0 var(--sc-stairs-left, 0px));
+  transition: clip-path 600ms ease-out;
+}
+
+/* 开机动画期间（工作台入场之前）阶梯照旧从右下铺到左上；工作台淡入的那一刻起，600ms 内让出对话列那一块。
+   这一段里宿主界面还看不见，铺满的光轨是给整个窗口的 */
+#stepchan-root[data-stepchan-opening] .stage__stairs {
+  clip-path: inset(0 0 0 0px);
+}
+
+/* 对话列后面垫一层纱（宿主原来的底色挪到了这里）：主区透明之后，对话文字是直接压在星空上的，不垫会发花。
+   它只盖卡片左边到对话列右缘这一条，右缘渐隐进舞台；和舞台同一层、排在舞台后面，宿主界面照旧压在它上面。
+   实心段盖到对话列右缘再往右 10——阶梯的裁切线落在那里，藏在纱下面；最后 26 渐隐。
+   位置和宽度由 board.js 写；工作台入场那一刻开始淡入，520 毫秒内到位 */
+#stepchan-root .stepchan-scrim {
+  position: fixed;
+  z-index: -1;
+  left: var(--sc-card-left, 246px);
+  top: var(--sc-card-top, 6px);
+  bottom: var(--sc-card-bottom-gap, 6px);
+  width: var(--sc-scrim-w, 0px);
+  border-radius: 12px 0 0 12px;
+  background: linear-gradient(90deg, rgba(25, 29, 37, 0.92) 0%, rgba(25, 29, 37, 0.92) calc(100% - 26px), rgba(25, 29, 37, 0) 100%);
+  pointer-events: none;
+  opacity: 1;
+  /* 比宿主那几块先到位：对话文字淡进来的时候，背后已经是这层纱而不是星空和阶梯 */
+  transition: opacity 520ms ease-out;
+}
+#stepchan-root[data-stepchan-opening] .stepchan-scrim,
+#stepchan-root[data-stepchan-noframe] .stepchan-scrim {
+  opacity: 0;
+}
+
+/* 主区不是对话视图（设置页等）、或窗口窄到放不下角色：角色和署名让开，只留背景 */
+#stepchan-root[data-stepchan-noframe] .stage__figure,
+#stepchan-root[data-stepchan-noframe] .credit { visibility: hidden; }
+
+/* 署名落在主区卡片的左下角，启动期间不显示；带一个重播开机动画的小按钮 */
+#stepchan-root .credit {
+  left: calc(var(--sc-card-left, 246px) + 14px);
+  bottom: calc(var(--sc-card-bottom-gap, 6px) + 4px);
+  z-index: 4;
+  max-width: min(56vw, 560px);
+  pointer-events: auto;
+}
+html.is-starting[data-stepchan] #stepchan-root .credit { visibility: hidden; }
+#stepchan-root .credit__replay {
+  margin: 0 0 0 10px;
+  padding: 1px 8px;
+  border: 1px solid rgba(232, 236, 248, 0.22);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  opacity: 0.85;
+}
+#stepchan-root .credit__replay:hover,
+#stepchan-root .credit__replay:focus-visible {
+  color: #fff;
+  opacity: 1;
+  border-color: rgba(var(--ice), 0.6);
+  outline: none;
+}

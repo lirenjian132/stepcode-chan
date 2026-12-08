@@ -1,0 +1,305 @@
+/* 启动动画层：黑幕 → 星点点亮 → 睁眼 → 拉远 → 阶梯逐级亮起 → 工作台浮现
+   时序由 startup.js 用 Web Animations API 驱动，这里只放静态样式。 */
+
+.stage__void {
+  position: absolute;
+  inset: 0;
+  background: #04050a;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 启动期间的初始状态（在 <head> 里加 class，避免首帧闪出终态） */
+.is-starting .stage__void { opacity: 1; }
+.is-starting .stage__figure { opacity: 0; }
+.is-starting .workbench { opacity: 0; transform: translateX(-28px); pointer-events: none; }
+.is-starting .workbench .wb__head,
+.is-starting .workbench .wb__states,
+.is-starting .workbench .wb__input,
+.is-starting .workbench .msg { opacity: 0; transform: translateY(10px); }
+
+.startup {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.startup[hidden] { display: none; }
+
+.startup__face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* 拉远首帧要按 wake 末帧的真实眼到下巴距离对齐；卡片太大会把整幅拉远画面顶出视口。
+     桌面档收到 57vh，手机档仍由 78vw 保住主体大小 */
+  width: min(57vh, 78vw);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 28px;
+  opacity: 0;
+  will-change: transform, opacity, filter;
+  /* 特写画面的四边把头发和肩膀裁断了，做成一张人像卡，让裁切边看起来是有意的；
+     画面右下角的生成水印也因此完整留在卡内，不遮不裁 */
+  background:
+    radial-gradient(80% 70% at 50% 42%, rgba(52, 96, 170, 0.55) 0%, rgba(14, 20, 40, 0.92) 62%, rgba(6, 8, 18, 0.98) 100%);
+  box-shadow:
+    0 0 0 1px rgba(var(--ice), 0.34),
+    0 0 90px rgba(135, 212, 255, 0.22),
+    0 40px 100px rgba(0, 0, 0, 0.65);
+}
+
+.startup__face video,
+.startup__face img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.startup__face [hidden] { display: none; }
+
+/* 睁眼版叠在闭眼版上面，由 startup.js 在"睁眼"那一刻淡入（只在没有视频时用） */
+.startup__face .face-open { opacity: 0; }
+
+/* 开场早期字标：停在卡片下方，品牌在睁眼前先亮起来；文字用实色，避免父级裁切吃字 */
+.startup__mark {
+  position: absolute;
+  top: calc(50% + min(28.5vh, 39vw) + clamp(16px, 3vh, 34px));
+  left: 50%;
+  transform: translateX(-50%);
+  opacity: 0;
+  text-align: center;
+  white-space: nowrap;
+  will-change: transform, opacity, filter;
+}
+
+.mark__word {
+  font-size: clamp(18px, 2.6vmin, 30px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: 0.22em;
+  color: #eef8ff;
+  text-shadow: 0 0 16px rgba(135, 212, 255, 0.22);
+}
+
+.mark__rule {
+  width: 100%;
+  height: 1px;
+  margin-top: 10px;
+  background: linear-gradient(90deg, rgba(135, 212, 255, 0) 0%, rgba(135, 212, 255, 0.78) 18%, #eef8ff 50%, rgba(135, 212, 255, 0.78) 82%, rgba(135, 212, 255, 0) 100%);
+  box-shadow: 0 0 10px rgba(135, 212, 255, 0.38);
+  transform: scaleX(0);
+  transform-origin: 50% 50%;
+}
+
+/* 要继承：动画写在拉远卡上，用它的底色在子元素的伪元素上 */
+@property --fill { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+/* 拉远卡：里面是倒放的推近镜头，卡片从特写的落点滑到常驻角色的位置。
+   底色的浓淡由 --fill 控制（startup.js 用动画改写），深空露出来时跟着黑幕一起退。
+   卡片始终完整显示整幅画面，右下角的生成水印不裁不遮：内层套一组羽化蒙版，
+   让被画面边缘切断的头发柔和地融进背景。尺寸、位置和起手变换由 startup.js 按素材元数据写入 */
+.startup__pull {
+  --fill: 1;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  opacity: 0;
+  will-change: transform, opacity, filter;
+}
+
+.startup__pull[hidden] { display: none; }
+
+/* 蒙版共五层，自上而下：顶部 12% 羽化、左缘 12% 羽化、右缘上部 12% 羽化、右缘 1% 羽化、底部 7% 不透明条。
+   合成符作用于"本层与它下面的所有层"：右缘 1% 那层先和不透明条取交集，再和 12% 那层相加——
+   右缘上部按 12% 羽化；水印所在的底部 7% 一直不透明到 x≈98.5%，只有最外约 1.3% 才衰减
+   （水印文字在拉远片里实测占画面 x 70.4%–94.8%、y 94.5%–97.3%，碰不到）。
+   之后整层再和顶部、左缘取交集。verify.py 会把真实元素摆成纯白块逐边量剖面，改这里后务必复验 */
+.startup__pull-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent, #000 12%),
+    linear-gradient(to right, transparent, #000 12%),
+    linear-gradient(to right, #000 88%, transparent),
+    linear-gradient(to right, #000 99%, transparent),
+    linear-gradient(to bottom, transparent 93%, #000 93%);
+  -webkit-mask-composite: source-in, source-in, source-over, source-in, source-over;
+  mask-image:
+    linear-gradient(to bottom, transparent, #000 12%),
+    linear-gradient(to right, transparent, #000 12%),
+    linear-gradient(to right, #000 88%, transparent),
+    linear-gradient(to right, #000 99%, transparent),
+    linear-gradient(to bottom, transparent 93%, #000 93%);
+  mask-composite: intersect, intersect, add, intersect, add;
+}
+
+.startup__pull-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(80% 70% at 50% 42%, rgba(52, 96, 170, 0.55) 0%, rgba(14, 20, 40, 0.92) 62%, rgba(6, 8, 18, 0.98) 100%);
+  opacity: var(--fill);
+}
+
+.startup__pull video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* 容器宽高已按末帧包围盒分别锁定；fill 只做约 2.3% 的非等比拉伸来吸收透明边距差，
+     不能 cover，否则源片上下会被裁掉，脚底在交棒前就消失。起手的 kx/ky 会抵消这点拉伸。 */
+  object-fit: fill;
+}
+
+/* 交棒与工作台收尾用的柔光；不盖右下角水印，亮度峰值也只到 0.5 / 0.42。
+   screen 只和同一层叠上下文（#startup）里画在它前面的内容混合——人像卡、拉远卡——不和舞台上的常驻角色混合；
+   光源接近白色，和普通叠加只差几个灰阶 */
+.startup__bridge,
+.startup__settle {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  will-change: opacity;
+}
+
+.startup__bridge {
+  background: radial-gradient(ellipse at 50% 42%, rgba(235, 248, 255, 0.5) 0%, rgba(135, 212, 255, 0.18) 48%, rgba(135, 212, 255, 0) 74%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0 82%, transparent 93%);
+  mask-image: linear-gradient(to bottom, #000 0 82%, transparent 93%);
+}
+
+.startup__settle {
+  border-radius: 28px;
+  background: radial-gradient(ellipse at 28% 18%, rgba(235, 248, 255, 0.5) 0%, rgba(135, 212, 255, 0.16) 52%, rgba(135, 212, 255, 0) 76%);
+}
+
+.startup__bridge[hidden],
+.startup__settle[hidden] { display: none; }
+
+.startup__welcome {
+  /* 入场动画在这个基准上再往上落 4%；手机档把基准改成 0，不要桌面档的垂直居中偏移 */
+  --welcome-y: -50%;
+  position: absolute;
+  left: 8vw;
+  top: 50%;
+  transform: translateY(var(--welcome-y));
+  opacity: 0;
+  isolation: isolate;
+}
+
+.welcome__brand {
+  font-size: clamp(44px, 7vw, 104px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  filter: drop-shadow(0 0 28px rgba(135, 212, 255, 0.35));
+}
+
+/* 渐变必须落在每个字母自己的文字上：父元素裁切衬不到带 transform/filter 的子元素。
+   八格背景与 0–7 的位置索引拼成同一条横向渐变，父元素只负责发光。 */
+.welcome__brand .welcome__char {
+  background-image: linear-gradient(120deg, #eef7ff 0%, rgb(var(--ice)) 46%, rgb(var(--violet)) 100%);
+  background-size: 800% 100%;
+  background-position: calc(var(--i) * 100% / 7) 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.welcome__line {
+  margin-top: 16px;
+  font-size: clamp(16px, 1.9vw, 26px);
+  letter-spacing: 0.14em;
+  color: rgba(232, 236, 248, 0.84);
+}
+
+/* 每个字的外层是遮罩，内层从下方升起；字距在外层容器上收拢 */
+.welcome__mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding: 0.14em 0.04em 0.18em;
+  margin: -0.14em -0.04em -0.18em;
+}
+
+.welcome__char {
+  display: inline-block;
+  letter-spacing: normal;
+  opacity: 0;
+  transform: translateY(115%);
+  filter: blur(6px);
+  will-change: transform, opacity, filter;
+}
+
+/* 一次光扫：只掠过文字区域，不延伸到角色与右下角水印 */
+.welcome__sweep {
+  position: absolute;
+  left: -12%;
+  top: -8%;
+  width: 34%;
+  height: 116%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 0%, rgba(235, 248, 255, 0.58) 48%, transparent 100%);
+  filter: blur(7px);
+  mix-blend-mode: screen;
+}
+
+/* 放右上角：右下角是角色画面带着生成水印的位置，从特写拉到全身的整段时间里都不能有东西压上去 */
+.startup__skip {
+  position: absolute;
+  right: 22px;
+  top: 20px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 12, 24, 0.55);
+  color: rgba(232, 236, 248, 0.72);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.startup__skip:hover { border-color: rgba(var(--ice), 0.6); color: #fff; }
+
+.wb__replay {
+  margin-left: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: rgba(232, 236, 248, 0.6);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.wb__replay:hover { border-color: rgba(var(--ice), 0.6); color: #fff; }
+
+@media (max-width: 760px) {
+  .startup__welcome { left: 20px; top: 10vh; --welcome-y: 0px; }
+  .startup__skip { right: 14px; top: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .startup__bridge,
+  .startup__settle,
+  .welcome__sweep { display: none !important; }
+  .startup__mark { opacity: 1; transform: translate(-50%, 0); filter: none; }
+  .mark__rule { transform: scaleX(1); }
+  .welcome__char,
+  .mark__char { opacity: 1; transform: none; filter: none; }
+}

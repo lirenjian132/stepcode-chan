@@ -1,0 +1,511 @@
+/* StepCode · 深空领航背景板
+   三层：背景舞台（底图/星点/阶梯/角色）+ UI 工作台 + 署名 */
+
+:root {
+  --ice: 135, 212, 255;
+  --violet: 158, 124, 255;
+  --warm: 255, 126, 126;
+  --ink: 10, 12, 22;
+  --stair-period: 9s;
+
+  /* 角色：高度取视口高与视口宽换算值中的较小者，保证不压到工作台 */
+  --fig-h: min(88vh, 54.6vw);
+  --fig-right: 1.5vw;
+  --fig-bottom: 5vh;
+
+  --wb-left: 4vw;
+  --wb-top: 7vh;
+  --wb-width: min(56vw, 960px);
+  --wb-bottom: 7vh;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #05060c;
+  color: #e8ecf8;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 背景舞台 ───────────────────────────────────────── */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.stage__bg {
+  position: absolute;
+  inset: 0;
+  background: #05060c url("assets/bg-base.webp") center / cover no-repeat;
+}
+
+/* 压住右下星云的亮度，让白色外套从背景里跳出来 */
+.stage__damp {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 82% 96%, rgba(5, 6, 12, 0.62) 0%, rgba(5, 6, 12, 0.34) 34%, rgba(5, 6, 12, 0) 62%),
+    radial-gradient(90% 70% at 78% 100%, rgba(40, 60, 120, 0.20) 0%, rgba(5, 6, 12, 0) 70%);
+}
+
+.stage__stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stage__stairs {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.stage__figure {
+  /* 素材元数据（panel.js 从 assets/<name>.meta.js 写入；没有视频时是静态立绘的默认值）：
+     人物高度/画面高度、画面宽高比、人物右边到画面右边的距离/画面宽度、脚底在画面里的纵向位置 */
+  --fig-ratio: 0.9853;
+  --frame-aspect: 0.6597;
+  --pad-right: 0.0112;
+  --feet-y: 0.985;
+
+  position: absolute;
+  /* 画面框比人物大：按人物目标高度反推画面高度，再把人物右边和脚底对齐到目标位置 */
+  height: calc(var(--fig-h) / var(--fig-ratio));
+  aspect-ratio: var(--frame-aspect);
+  right: calc(var(--fig-right) - var(--pad-right) * var(--fig-h) / var(--fig-ratio) * var(--frame-aspect));
+  bottom: calc(var(--fig-bottom) - (1 - var(--feet-y)) * var(--fig-h) / var(--fig-ratio));
+  margin: 0;
+  filter: drop-shadow(0 14px 34px rgba(0, 0, 0, 0.6));
+}
+
+.stage__figure img,
+.stage__figure video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.stage__figure [hidden] { display: none; }
+
+/* 状态片：整幅画面按面部锚点叠在常驻角色上，几何由 panel.js 写入 */
+.stage__clip {
+  position: absolute;
+  left: calc(var(--clip-x, 0) * 100%);
+  top: calc(var(--clip-y, 0) * 100%);
+  width: calc(var(--clip-w, 1) * 100%);
+  height: calc(var(--clip-h, 1) * 100%);
+  z-index: 2;
+  /* 层是「加」在底下的常驻角色上的，不是盖上去的：层按自己的不透明度加上去，不去压暗底下那一份。常驻角色的份额
+     由 panel.js 按 1 − 各层不透明度之和给出（淡化时走一条和层同时建立的动画），两边加起来正好是 1——这是两条片子的
+     交叉淡化；盖上去的叠法做不到（见 syncResidentOpacity 的注释）。相加只在 .stage__figure 这一组内部进行
+     （它带 filter，自成一组），不加到背景上 */
+  /* 两种写法都是相加；认不出 plus-lighter 的浏览器留用上一行的 lighter */
+  mix-blend-mode: lighter;
+  mix-blend-mode: plus-lighter;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stage__clip[hidden] { display: none; }
+
+/* 状态片的视频元素只解码、不直接显示：待机片在播的时候再直接显示第二条视频，页面主线程会被浏览器限到 15fps 且回不来
+   （实测，和层在哪、有没有滤镜无关；待机片没在显示或早已暂停则不会）。画面由 panel.js 每帧画到画布上，
+   画布铺满状态层的画面框 */
+.stage__clip-video {
+  visibility: hidden;
+}
+
+.stage__clip-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 一次性闪光：独立覆盖层，圆心由 layout() 写到角色脚底 */
+.stage__flash {
+  --flash-rgb: var(--ice);
+  position: absolute;
+  left: var(--flash-x, 50%);
+  top: var(--flash-y, 50%);
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--flash-rgb), 0.9) 0%, rgba(var(--flash-rgb), 0.32) 28%, rgba(var(--flash-rgb), 0) 70%);
+  transform: translate(-50%, -50%) scale(0.2);
+  opacity: 0;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.stage__flash[hidden] { display: none; }
+html[data-state="error"] .stage__flash { --flash-rgb: var(--warm); }
+
+/* 左侧压暗给 UI 让位，四周收一圈暗角 */
+.stage__vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(4, 5, 10, 0.72) 0%, rgba(4, 5, 10, 0.42) 46%, rgba(4, 5, 10, 0) 68%),
+    radial-gradient(130% 110% at 60% 50%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+/* ── 阶梯 ───────────────────────────────────────────── */
+
+@property --pulse { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --lit { syntax: "<number>"; inherits: false; initial-value: 1; }
+
+.stair {
+  opacity: calc(var(--base) * var(--lit) * var(--pulse));
+  animation: stair-pulse var(--stair-period) ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.6s);
+  transition: --lit 1.3s ease-out;
+  transition-delay: calc(var(--i) * 0.45s);
+}
+
+/* 思考时只改周期变量；panel.js 会保住每条阶梯当前的动画相位，亮度不跳变 */
+html[data-state="think"] { --stair-period: 3.2s; }
+html[data-state="think"] .stair { --lit: 1.12; }
+
+/* 启动动画开始前把阶梯熄掉，ignite 时逐级点亮 */
+.stage--unlit .stair { --lit: 0; }
+
+.stair__tread {
+  fill: url(#tread-grad);
+  stroke: rgba(var(--rgb), 0.62);
+  stroke-width: 1.5;
+}
+
+.stair__riser {
+  fill: rgba(var(--rgb), 0.2);
+  stroke: rgba(var(--rgb), 0.34);
+  stroke-width: 1;
+}
+
+.stair__edge {
+  fill: none;
+  stroke: rgb(var(--rgb));
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.stair__glow {
+  fill: none;
+  stroke: rgba(var(--rgb), 0.9);
+  stroke-width: 7;
+  stroke-linecap: round;
+  filter: url(#stairs-blur);
+}
+
+@keyframes stair-pulse {
+  0%, 100% { --pulse: 0.62; }
+  38% { --pulse: 1; }
+}
+
+/* ── 工作台 ─────────────────────────────────────────── */
+
+.workbench {
+  position: fixed;
+  left: var(--wb-left);
+  top: var(--wb-top);
+  width: var(--wb-width);
+  bottom: var(--wb-bottom);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 22px 22px;
+  border-radius: 22px;
+  border: 1px solid rgba(var(--ice), 0.18);
+  background: linear-gradient(180deg, rgba(16, 19, 34, 0.66), rgba(10, 12, 24, 0.58));
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.wb__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.wb__logo {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, rgb(var(--ice)), rgb(var(--violet)));
+  box-shadow: 0 0 14px rgba(var(--ice), 0.55);
+}
+
+.wb__name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.wb__path {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(232, 236, 248, 0.62);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wb__status {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #e8ecf8;
+  white-space: nowrap;
+}
+
+.wb__status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6ee7a8;
+  box-shadow: 0 0 10px rgba(110, 231, 168, 0.8);
+}
+
+html[data-state="think"] .wb__status i {
+  background: rgb(var(--ice));
+  box-shadow: 0 0 12px rgba(var(--ice), 0.9);
+  animation: status-breathe 1.8s ease-in-out infinite;
+}
+
+html[data-state="think"] .wb__status-text { color: rgb(var(--ice)); }
+html[data-state="done"] .wb__status-text { color: #baf7d5; }
+html[data-state="error"] .wb__status i {
+  background: rgb(var(--warm));
+  box-shadow: 0 0 12px rgba(var(--warm), 0.9);
+}
+html[data-state="error"] .wb__status-text { color: #ffc4c4; }
+
+@keyframes status-breathe {
+  0%, 100% { opacity: 0.6; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.wb__states {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wb__states-label {
+  flex: none;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: rgba(232, 236, 248, 0.78);
+  white-space: nowrap;
+}
+
+.wb__state-list {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wb__state {
+  min-height: 26px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: rgba(232, 236, 248, 0.78);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.wb__state:hover {
+  border-color: rgba(var(--ice), 0.6);
+  color: #fff;
+}
+
+.wb__state[aria-pressed="true"] {
+  border-color: rgba(var(--ice), 0.72);
+  background: rgba(var(--ice), 0.12);
+  color: #f2f8ff;
+}
+
+.wb__state:focus-visible {
+  outline: 2px solid rgb(var(--ice));
+  outline-offset: 2px;
+}
+
+.wb__log {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.msg {
+  max-width: 86%;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.msg p { margin: 0; }
+
+.msg--user {
+  align-self: flex-end;
+  background: rgba(var(--ice), 0.14);
+  border: 1px solid rgba(var(--ice), 0.22);
+}
+
+.msg--bot {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.msg__meta {
+  margin-top: 8px !important;
+  font-size: 12px;
+  color: rgba(232, 236, 248, 0.5);
+}
+
+.code {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(4, 6, 14, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-family: "SF Mono", ui-monospace, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #cfd8f0;
+  overflow-x: auto;
+}
+
+.c-key { color: rgb(var(--ice)); }
+.c-val { color: #c9a8ff; }
+
+.wb__input {
+  display: flex;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.wb__input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+.wb__input input::placeholder { color: rgba(232, 236, 248, 0.42); }
+
+.wb__input input:focus-visible {
+  outline: 2px solid rgb(var(--ice));
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.wb__input button {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgb(var(--ice)), rgb(var(--violet)));
+  color: #08101e;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── 署名 ───────────────────────────────────────────── */
+
+/* 署名固定在左下、对齐工作台左缘；角色画面带着生成水印固定在右下，两者从结构上不会相遇。
+   字号和对比度按可读性下限定（≥12px、≥4.5:1）：这是 CC BY-NC-SA 要求的署名，不能只是装饰 */
+.credit {
+  position: fixed;
+  left: var(--wb-left);
+  bottom: 8px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: rgba(232, 236, 248, 0.58);
+  pointer-events: none;
+}
+
+/* ── 响应式 ─────────────────────────────────────────── */
+
+@media (max-width: 1100px) {
+  :root {
+    --fig-h: min(80vh, 50vw);
+    --wb-width: 54vw;
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --fig-h: 38vh;
+    /* 画面框的右缘和底缘都要留在视口内：右下角带着生成水印，不能被裁 */
+    --fig-right: 12px;
+    --fig-bottom: 20px;
+    --wb-left: 12px;
+    --wb-top: 12px;
+    --wb-width: auto;
+    --wb-bottom: 42vh;
+  }
+
+  .workbench { right: 12px; padding: 16px; gap: 12px; }
+  .wb__path { display: none; }
+  .wb__states { gap: 8px; }
+  .wb__state-list { gap: 5px; }
+  .wb__state { padding: 4px 9px; }
+  .msg { max-width: 92%; font-size: 13px; }
+  /* 署名折成两行，不伸到右下角的水印下面 */
+  .credit { left: 14px; bottom: 6px; max-width: 58vw; }
+  .credit__extra { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stair { animation: none; transition: none; }
+  .wb__status i { animation: none; }
+  .stage__flash { display: none; }
+}

@@ -1,0 +1,1 @@
+window.stepFaceMeta = {"name": "wake", "frame": {"w": 960, "h": 960, "fps": 24.0, "frames": 60}, "figure": {"x0": 0, "y0": 0, "x1": 960, "y1": 960}, "feet": {"x": 0.5, "y": 0.988}, "face": {"x": 0.416155, "y": 0.526227, "eyeChin": 0.32026}};

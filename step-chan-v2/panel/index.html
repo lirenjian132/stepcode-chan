@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN" data-state="idle">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StepCode · 深空领航背景板</title>
+  <link rel="icon" href="data:,">
+  <script>document.documentElement.classList.add("is-starting");</script>
+  <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="startup.css">
+</head>
+<body>
+  <!-- 背景舞台：底图 → 压暗 → 黑幕 → 星点 → 阶梯 → 角色 → 暗角 -->
+  <div class="stage stage--unlit" id="stage" aria-hidden="true">
+    <div class="stage__bg"></div>
+    <div class="stage__damp"></div>
+    <div class="stage__void" id="stageVoid"></div>
+    <canvas class="stage__stars" id="stars"></canvas>
+    <svg class="stage__stairs" id="stairs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+    <figure class="stage__figure" id="figure">
+      <img src="assets/character.webp" alt="" decoding="async">
+      <video id="figureVideo" muted loop playsinline preload="auto" hidden></video>
+      <!-- 状态片由 panel.js 按元数据创建，叠在常驻角色之上；没有素材或减少动态效果时不创建 -->
+    </figure>
+    <div class="stage__vignette"></div>
+    <div class="stage__flash" id="stateFlash" hidden aria-hidden="true"></div>
+  </div>
+
+  <!-- UI 层：工作台 -->
+  <main class="workbench" id="workbench" inert>
+    <header class="wb__head">
+      <span class="wb__logo" aria-hidden="true"></span>
+      <span class="wb__name">StepCode</span>
+      <span class="wb__path">~/Desktop/step code/开发/背景BGM</span>
+      <span class="wb__status"><i></i><span class="wb__status-text">待命</span></span>
+      <button class="wb__replay" id="startupReplay" type="button">重播启动</button>
+    </header>
+
+    <div class="wb__states" role="group" aria-label="角色状态（演示）">
+      <span class="wb__states-label">角色状态</span>
+      <div class="wb__state-list">
+        <button class="wb__state" type="button" data-state="idle" aria-pressed="true">待机</button>
+        <button class="wb__state" type="button" data-state="think" aria-pressed="false">思考</button>
+        <button class="wb__state" type="button" data-state="done" aria-pressed="false">完成</button>
+        <button class="wb__state" type="button" data-state="error" aria-pressed="false">出错</button>
+      </div>
+    </div>
+
+    <div class="wb__log">
+      <article class="msg msg--user">
+        <p>把启动动画和背景板做成深空领航的感觉，角色要大一点。</p>
+      </article>
+
+      <article class="msg msg--bot">
+        <p>方向已定：深空黑底，阶梯光轨从右下升起，角色站在最低一级台阶上。</p>
+        <pre class="code"><code><span class="c-key">.stage__figure</span> {
+  <span class="c-key">height</span>: <span class="c-val">min(88vh, 54.6vw)</span>;
+  <span class="c-key">right</span>: <span class="c-val">1.5vw</span>;
+}</code></pre>
+        <p class="msg__meta">已写入 3 个文件 · 阶梯由代码绘制，可逐级点亮</p>
+      </article>
+
+      <article class="msg msg--user">
+        <p>角色再往右挪一点，右边还有位置。</p>
+      </article>
+
+      <article class="msg msg--bot">
+        <p>已调整：角色高度占视口 88%，右边距 1.5vw，脚踩最低一级台阶。</p>
+      </article>
+    </div>
+
+    <form class="wb__input" onsubmit="return false">
+      <input type="text" placeholder="给 StepCode 发消息…" aria-label="给 StepCode 发消息">
+      <button type="submit" aria-label="发送">发送</button>
+    </form>
+  </main>
+
+  <!-- 启动动画层 -->
+  <div class="startup" id="startup">
+    <div class="startup__face" id="startupFace" aria-hidden="true">
+      <video id="startupFaceVideo" src="assets/wake.webm" muted playsinline preload="auto" hidden></video>
+      <img class="face-closed" id="startupFaceClosed" src="assets/face-closed.webp" alt="">
+      <img class="face-open" id="startupFaceOpen" src="assets/face.webp" alt="">
+    </div>
+    <!-- 开场早期字标：与欢迎语同一个词，先在她睁眼前把品牌亮出来 -->
+    <div class="startup__mark" id="startupMark" aria-hidden="true">
+      <div class="mark__word"><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">S</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">t</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">e</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">p</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">C</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">o</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">d</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">e</span></span></div>
+      <div class="mark__rule"></div>
+    </div>
+    <!-- 拉远镜头：镜头推近的片子倒着放。视频由 startup.js 按 assets/pull.meta.js 接入，
+         卡片的尺寸、位置和对位公式也都从那份元数据来 -->
+    <div class="startup__pull" id="startupPull" hidden aria-hidden="true">
+      <div class="startup__pull-frame">
+        <video id="startupPullVideo" muted playsinline preload="auto"></video>
+      </div>
+    </div>
+    <div class="startup__bridge" id="startupBridge" hidden aria-hidden="true"></div>
+    <div class="startup__settle" id="startupSettle" hidden aria-hidden="true"></div>
+    <div class="startup__welcome" id="startupWelcome" aria-hidden="true">
+      <div class="welcome__brand" aria-label="StepCode"><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:0">S</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:1">t</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:2">e</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:3">p</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:4">C</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:5">o</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:6">d</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:7">e</span></span></div>
+      <div class="welcome__line" aria-label="把想法写成代码"><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">把</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">想</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">法</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">写</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">成</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">代</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">码</span></span></div>
+      <span class="welcome__sweep" aria-hidden="true"></span>
+    </div>
+    <button class="startup__skip" id="startupSkip" type="button" aria-label="跳过启动动画">跳过</button>
+  </div>
+
+  <!-- 许可证名字用不换行空格连在一起，手机档折行时不会被拆开 -->
+  <p class="credit">角色原案 @甶丶 · pixiv 72492206 · CC&nbsp;BY-NC-SA&nbsp;4.0<span class="credit__extra"> · 角色动画由 Vidu 生成</span></p>
+
+  <!-- 角色视频的元数据：要回到静态立绘 / 静态特写 / 人像卡缩放的假拉远，删掉对应的一行 -->
+  <script src="assets/idle.meta.js"></script>
+  <script src="assets/wake.meta.js"></script>
+  <script src="assets/pull.meta.js"></script>
+  <!-- 状态片：删掉对应的一行就没有那条状态片，只剩代码层反馈——思考保持到外部改状态，完成 / 出错 2.2 秒后回待机 -->
+  <script src="assets/think.meta.js"></script>
+  <script src="assets/done.meta.js"></script>
+  <script src="assets/error.meta.js"></script>
+  <script src="panel.js"></script>
+  <script src="startup.js"></script>
+</body>
+</html>

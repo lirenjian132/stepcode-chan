@@ -1,0 +1,1 @@
+window.stepDoneMeta = {"name": "done", "frame": {"w": 586, "h": 880, "fps": 12.0, "frames": 54}, "figure": {"x0": 20, "y0": 30, "x1": 576, "y1": 860}, "feet": {"x": 0.5085, "y": 0.966}, "face": {"x": 0.46, "y": 0.155, "eyeChin": 0.04}};

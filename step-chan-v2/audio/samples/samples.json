@@ -1,0 +1,30 @@
+{
+  "text": "Step Code，把想法写成代码。",
+  "voice": "元气少女",
+  "samples": [
+    {
+      "label": "A",
+      "file": "/Users/lirenjian/Desktop/step code/开发/背景BGM/step-chan-v2/audio/samples/startup-A.wav",
+      "bytes": 157008,
+      "seconds": 2.2,
+      "instruction": "元气、明亮、轻快，像开机时打招呼；咬字清楚，句尾微微上扬。",
+      "speed": 1.0
+    },
+    {
+      "label": "B",
+      "file": "/Users/lirenjian/Desktop/step code/开发/背景BGM/step-chan-v2/audio/samples/startup-B.wav",
+      "bytes": 154940,
+      "seconds": 1.6,
+      "instruction": "温柔但有精神，像可靠的助手；平稳亲切，不要太甜。",
+      "speed": 0.96
+    },
+    {
+      "label": "C",
+      "file": "/Users/lirenjian/Desktop/step code/开发/背景BGM/step-chan-v2/audio/samples/startup-C.wav",
+      "bytes": 132982,
+      "seconds": 1.6,
+      "instruction": "干净利落，略带科技感；节奏紧凑，品牌名清楚。",
+      "speed": 1.04
+    }
+  ]
+}

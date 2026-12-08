@@ -1,0 +1,71 @@
+{
+  "project": "StepCode 娘 18 秒启动",
+  "version": 2,
+  "mode": "image-to-video",
+  "model": "Vidu Q4 预览版",
+  "background": "#00FF00",
+  "audio": false,
+  "camera": "locked / single continuous shot",
+  "clip_count": 4,
+  "clip_duration": 5,
+  "final_duration": 18,
+  "status": "ready-for-generation",
+  "notes": "核心为五层悬浮薄板；阶梯与线框面板由代码绘制，视频不生成任何图形化内容。",
+  "shots": [
+    {
+      "id": "01-wake-core",
+      "account": "A",
+      "reference": "refs-v2/source-closeup-green.png",
+      "duration": 5,
+      "resolution": "720p",
+      "movement": "small",
+      "prompt_file": "PROMPT-PACK.md#镜头-01--醒来与托核心5-秒",
+      "status": "pending"
+    },
+    {
+      "id": "02-pen",
+      "account": "B",
+      "reference": "refs-v2/source-half-green.png",
+      "duration": 5,
+      "resolution": "720p",
+      "movement": "medium",
+      "prompt_file": "PROMPT-PACK.md#镜头-02--执笔5-秒",
+      "status": "pending"
+    },
+    {
+      "id": "03-assemble",
+      "account": "A",
+      "reference": "refs-v2/source-full-green.png",
+      "duration": 5,
+      "resolution": "720p",
+      "movement": "medium",
+      "prompt_file": "PROMPT-PACK.md#镜头-03--转身与装配5-秒",
+      "status": "pending"
+    },
+    {
+      "id": "04-position-welcome",
+      "account": "B",
+      "reference": "refs-v2/source-full-green.png",
+      "duration": 5,
+      "resolution": "720p",
+      "movement": "small/medium",
+      "prompt_file": "PROMPT-PACK.md#镜头-04--就位点头与欢迎待机5-秒",
+      "status": "pending"
+    }
+  ],
+  "state_shots": {
+    "status": "blocked-on-validation",
+    "note": "先验证 S2 思考一眼可辨，再批量写其余七条提示词。",
+    "reference": "refs-v2/source-half-green.png",
+    "planned": [
+      "S1 空闲",
+      "S2 思考",
+      "S3 执行",
+      "S4 等待",
+      "S5 完成",
+      "S6 报错",
+      "S7 夜晚",
+      "S8 聆听"
+    ]
+  }
+}

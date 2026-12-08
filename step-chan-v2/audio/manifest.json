@@ -1,0 +1,29 @@
+{
+  "voice": "元气少女",
+  "sampleRate": 24000,
+  "channels": 1,
+  "files": [
+    {
+      "name": "startup",
+      "file": "startup.wav",
+      "text": "Step Code，把想法写成代码。",
+      "source": "samples/startup-B.wav",
+      "instruction": "温柔但有精神，像可靠的助手；平稳亲切，不要太甜。",
+      "speed": 0.96
+    },
+    {
+      "name": "done",
+      "file": "done.wav",
+      "text": "好了。",
+      "instruction": "温柔但有精神，像可靠的助手；平稳亲切，不要太甜。",
+      "speed": 0.96
+    },
+    {
+      "name": "error",
+      "file": "error.wav",
+      "text": "出了点问题。",
+      "instruction": "温柔但有精神，像可靠的助手；平稳亲切，不要太甜。",
+      "speed": 0.96
+    }
+  ]
+}

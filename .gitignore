@@ -1,0 +1,13 @@
+# Generated work and caches
+step-chan-v2/panel/work/
+step-chan-v2/character/work/
+**/__pycache__/
+*.py[cod]
+.DS_Store
+
+# Generated app bundle
+step-chan-v2/dist/
+
+# Local editor state
+.vscode/
+.idea/

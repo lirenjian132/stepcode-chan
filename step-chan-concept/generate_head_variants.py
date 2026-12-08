@@ -1,0 +1,65 @@
+import base64
+import json
+import os
+import sys
+from pathlib import Path
+
+import requests
+
+ROOT = Path(__file__).resolve().parent
+REFERENCE = ROOT / "reference" / "stepfun-tech-adult.png"
+OUTPUT_DIR = ROOT / "outputs"
+MODEL = "MiniMax-H3-Image"
+
+SAMPLES = [
+    {"name": "head-mature-cold", "prompt": ROOT / "prompts" / "head-mature-cold.txt"},
+    {"name": "head-mature-warm", "prompt": ROOT / "prompts" / "head-mature-warm.txt"},
+]
+
+
+def data_uri(path: Path) -> str:
+    return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+
+
+def gateway_config():
+    config = json.loads(Path("/Users/lirenjian/.stepcode/models.json").read_text())
+    provider = config["providers"]["minimax-main"]
+    key = Path("/Users/lirenjian/Desktop/Zcode/sj/gpt-load/data/access-key-minimax-image.txt").read_text().strip()
+    return provider["baseUrl"].rstrip("/") + "/v1/images/edits", key
+
+
+def generate(sample):
+    api_url, api_key = gateway_config()
+    payload = {
+        "model": MODEL,
+        "prompt": sample["prompt"].read_text(encoding="utf-8"),
+        "images": [{"image_url": data_uri(REFERENCE)}],
+        "size": "auto",
+        "aspect_ratio": "1:1",
+        "area": "1K",
+        "n": 1,
+        "output_format": "png",
+        "response_format": "b64_json",
+        "stream": False,
+    }
+    response = requests.post(
+        api_url,
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        json=payload,
+        timeout=600,
+    )
+    if response.status_code != 200:
+        raise RuntimeError(f"HTTP {response.status_code}: {response.text}")
+    item = response.json()["data"][0]
+    image_bytes = base64.b64decode(item["b64_json"]) if item.get("b64_json") else requests.get(item["url"], timeout=120).content
+    output = OUTPUT_DIR / f"{sample['name']}.png"
+    output.write_bytes(image_bytes)
+    print(f"saved {output} ({len(image_bytes)} bytes)")
+
+
+if __name__ == "__main__":
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    requested = set(sys.argv[1:])
+    for sample in SAMPLES:
+        if not requested or sample["name"] in requested:
+            generate(sample)
