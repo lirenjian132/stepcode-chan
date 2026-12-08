@@ -11,3 +11,6 @@ step-chan-v2/dist/
 # Local editor state
 .vscode/
 .idea/
+
+# Local assistant memory
+.stepcode/
