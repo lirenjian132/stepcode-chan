@@ -1,27 +1,60 @@
 <!doctype html>
-<html lang="zh-CN" data-state="idle">
+<html lang="zh-CN" data-state="idle" data-zcode-design>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StepCode · 深空领航背景板</title>
+  <meta name="color-scheme" content="dark">
+  <title>StepCode · 深色技术档案</title>
   <link rel="icon" href="data:,">
   <script>document.documentElement.classList.add("is-starting");</script>
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="startup.css">
 </head>
 <body>
-  <!-- 背景舞台：底图 → 压暗 → 黑幕 → 星点 → 阶梯 → 角色 → 暗角 -->
+<div id="stepchan-root">
+  <!-- 背景舞台：技术档案底板 → 网格 → 星点 → 光轨 → 全息角色舱 -->
   <div class="stage stage--unlit" id="stage" aria-hidden="true">
     <div class="stage__bg"></div>
+    <div class="stage__grid"></div>
     <div class="stage__damp"></div>
     <div class="stage__void" id="stageVoid"></div>
     <canvas class="stage__stars" id="stars"></canvas>
-    <svg class="stage__stairs" id="stairs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+    <svg class="stage__stairs" id="stairs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-full-bleed="true"></svg>
+
+    <div class="stage__archive stage__archive--top" aria-hidden="true">
+      <span>STEPCODE / CHARACTER ARCHIVE</span>
+      <span>REV 02.6 · LOCAL NODE</span>
+    </div>
+    <div class="stage__archive stage__archive--side" aria-hidden="true">
+      <span>HOLOGRAPHIC BERTH</span>
+      <span>SYNC / STABLE</span>
+    </div>
+
     <figure class="stage__figure" id="figure">
+      <div class="holo__field" aria-hidden="true"></div>
       <img src="assets/character.webp" alt="" decoding="async">
       <video id="figureVideo" muted loop playsinline preload="auto" hidden></video>
       <!-- 状态片由 panel.js 按元数据创建，叠在常驻角色之上；没有素材或减少动态效果时不创建 -->
+      <div class="holo__frame" aria-hidden="true"></div>
+      <div class="holo__scan" aria-hidden="true"></div>
+      <div class="holo__rail holo__rail--left" aria-hidden="true">
+        <span class="holo__rail-label">SUBJECT / 01</span>
+        <span class="holo__rail-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="holo__rail-code">SYNC 99.8<br>LINK 04<br>FIELD OK</span>
+      </div>
+      <div class="holo__rail holo__rail--right" aria-hidden="true">
+        <span class="holo__rail-label">STATE / <b class="holo__state-value">待命</b></span>
+        <span class="holo__rail-meter"><i></i></span>
+        <span class="holo__rail-code">ID 0087<br>MODE LIVE<br>VOICE READY</span>
+      </div>
+      <div class="holo__base" aria-hidden="true"><i></i></div>
+      <div class="holo__tag" aria-hidden="true">
+        <span class="holo__tag-dot"></span>
+        <span>STEPCODE 娘</span>
+        <small>HOLO / 01</small>
+      </div>
     </figure>
+
     <div class="stage__vignette"></div>
     <div class="stage__flash" id="stateFlash" hidden aria-hidden="true"></div>
   </div>
@@ -29,11 +62,16 @@
   <!-- UI 层：工作台 -->
   <main class="workbench" id="workbench" inert>
     <header class="wb__head">
-      <span class="wb__logo" aria-hidden="true"></span>
+      <span class="wb__logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 17h5v-4h5V9h6M4 21h16M4 3h16"/></svg>
+      </span>
       <span class="wb__name">StepCode</span>
       <span class="wb__path">~/Desktop/step code/开发/背景BGM</span>
       <span class="wb__status"><i></i><span class="wb__status-text">待命</span></span>
-      <button class="wb__replay" id="startupReplay" type="button">重播启动</button>
+      <button class="wb__replay" id="startupReplay" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+        重播启动
+      </button>
     </header>
 
     <div class="wb__states" role="group" aria-label="角色状态（演示）">
@@ -48,60 +86,174 @@
 
     <div class="wb__log">
       <article class="msg msg--user">
-        <p>把启动动画和背景板做成深空领航的感觉，角色要大一点。</p>
+        <p>把启动动画和背景板做成深色技术档案的感觉，角色放进全息舱。</p>
       </article>
 
       <article class="msg msg--bot">
-        <p>方向已定：深空黑底，阶梯光轨从右下升起，角色站在最低一级台阶上。</p>
-        <pre class="code"><code><span class="c-key">.stage__figure</span> {
-  <span class="c-key">height</span>: <span class="c-val">min(88vh, 54.6vw)</span>;
-  <span class="c-key">right</span>: <span class="c-val">1.5vw</span>;
+        <p>方向已定：近黑档案底板、冰蓝遥测、橙色授权强调，角色作为常驻全息主体。</p>
+        <pre class="code"><code><span class="c-key">.holo__field</span> {
+  <span class="c-key">grid</span>: <span class="c-val">repeat(24px, 1px)</span>;
+  <span class="c-key">border</span>: <span class="c-val">1px solid rgba(126, 205, 255, .22)</span>;
 }</code></pre>
-        <p class="msg__meta">已写入 3 个文件 · 阶梯由代码绘制，可逐级点亮</p>
+        <p class="msg__meta">已写入 5 个文件 · 开场协议、扫描过曝与故障揭幕均由代码绘制</p>
       </article>
 
       <article class="msg msg--user">
-        <p>角色再往右挪一点，右边还有位置。</p>
+        <p>保留 StepCode 娘和原声线，水印不要遮。</p>
       </article>
 
       <article class="msg msg--bot">
-        <p>已调整：角色高度占视口 88%，右边距 1.5vw，脚踩最低一级台阶。</p>
+        <p>已保留角色素材、Vidu 标识与宿主注入契约；全息扫描线止于水印上方。</p>
       </article>
     </div>
 
     <form class="wb__input" onsubmit="return false">
+      <span class="wb__prompt" aria-hidden="true">&gt;</span>
       <input type="text" placeholder="给 StepCode 发消息…" aria-label="给 StepCode 发消息">
       <button type="submit" aria-label="发送">发送</button>
     </form>
   </main>
 
   <!-- 启动动画层 -->
-  <div class="startup" id="startup">
+  <div class="startup" id="startup" data-phase="boot">
+    <div class="startup__grid" aria-hidden="true"></div>
+    <div class="startup__noise" aria-hidden="true"></div>
+    <div class="startup__scanwash" id="startupScanwash" aria-hidden="true"></div>
+    <div class="startup__glitch" id="startupGlitch" aria-hidden="true"></div>
+
+    <header class="startup__topbar">
+      <div class="startup__identity">
+        <svg class="startup__logo" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M6 34h10V24h10V14h16M6 42h36M6 6h36"/>
+        </svg>
+        <div>
+          <strong>StepCode</strong>
+          <span>CHARACTER ACCESS SYSTEM</span>
+        </div>
+      </div>
+      <div class="startup__meta">
+        <span>REV 02.6</span>
+        <span>LOCAL / SECURE</span>
+        <span id="startupClock">00:00:00</span>
+      </div>
+    </header>
+
+    <section class="startup__boot" id="startupBoot" aria-label="StepCode 技术档案启动">
+      <div class="startup__mark" id="startupMark" aria-hidden="true">
+        <svg class="mark__sigil" viewBox="0 0 120 120">
+          <path class="mark__sigil-outer" d="M60 8 112 60 60 112 8 60Z"/>
+          <path class="mark__sigil-step" d="M28 78h22V56h22V34h24M28 92h68"/>
+          <circle cx="60" cy="60" r="4"/>
+        </svg>
+        <div class="mark__word">StepCode</div>
+        <div class="mark__sub">TECHNICAL ARCHIVE / HOLOGRAPHIC INTERFACE</div>
+        <div class="mark__rule"></div>
+      </div>
+      <div class="boot__readout">
+        <span>BOOT SEQUENCE</span>
+        <strong>SC / 02.6</strong>
+        <small>GEOMETRY · MEMORY · ACCESS</small>
+      </div>
+    </section>
+
+    <section class="startup__protocol" id="startupProtocol" aria-label="五步访问协议">
+      <aside class="protocol__index" aria-label="访问协议步骤">
+        <div class="protocol__index-head">
+          <span>ACCESS PROTOCOL</span>
+          <small>05 STEPS</small>
+        </div>
+        <ol>
+          <li class="is-active" data-step="0"><span>01</span><div><b>需要访问许可</b><small>AUTHORIZATION</small></div><i></i></li>
+          <li data-step="1"><span>02</span><div><b>身份确认</b><small>IDENTITY</small></div><i></i></li>
+          <li data-step="2"><span>03</span><div><b>会话初始化</b><small>SESSION</small></div><i></i></li>
+          <li data-step="3"><span>04</span><div><b>工作区就绪</b><small>WORKSPACE</small></div><i></i></li>
+          <li data-step="4"><span>05</span><div><b>欢迎访问 StepCode</b><small>WELCOME</small></div><i></i></li>
+        </ol>
+        <div class="protocol__index-foot">
+          <span>OPERATOR</span>
+          <strong>ID / 0087</strong>
+        </div>
+      </aside>
+
+      <div class="protocol__main">
+        <div class="protocol__eyebrow">
+          <span id="protocolNumber">01 / 05</span>
+          <span id="protocolCode">AUTHORIZATION</span>
+        </div>
+        <h1 id="protocolTitle">需要访问许可</h1>
+        <p class="protocol__subtitle" id="protocolSubtitle">ACCESS PERMISSION REQUIRED</p>
+        <p class="protocol__description" id="protocolDescription">确认本地操作者身份，授予 StepCode 档案访问权限。</p>
+
+        <div class="protocol__progress" aria-hidden="true"><i id="protocolProgress"></i></div>
+        <div class="protocol__log" id="protocolLog" aria-live="polite">
+          <span><time>00:00.000</time> ACCESS_REQUIRED</span>
+          <span><time>00:00.000</time> AWAITING_OPERATOR_CONSENT</span>
+        </div>
+
+        <button class="protocol__grant" id="startupGrant" type="button">
+          <span>授予访问权限</span>
+          <small>GRANT ACCESS</small>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+        <p class="protocol__hint" id="protocolHint">按 Enter / Space，或点击按钮继续 · 2.2 秒后自动授予</p>
+      </div>
+
+      <aside class="protocol__telemetry" aria-hidden="true">
+        <div class="telemetry__head"><span>SYSTEM TELEMETRY</span><i></i></div>
+        <div class="telemetry__orb">
+          <svg viewBox="0 0 160 160">
+            <circle class="telemetry__ring" cx="80" cy="80" r="58"/>
+            <circle class="telemetry__ring telemetry__ring--inner" cx="80" cy="80" r="38"/>
+            <path class="telemetry__cross" d="M80 8v144M8 80h144"/>
+            <path class="telemetry__sweep" d="M80 80 80 22A58 58 0 0 1 132 42Z"/>
+          </svg>
+          <span id="telemetryValue">00</span>
+          <small>INTEGRITY</small>
+        </div>
+        <div class="telemetry__rows">
+          <div><span>NODE</span><b>LOCAL</b></div>
+          <div><span>LINK</span><b>STABLE</b></div>
+          <div><span>SUBJECT</span><b>0087</b></div>
+          <div><span>VOICE</span><b id="telemetryVoice">STANDBY</b></div>
+        </div>
+        <div class="telemetry__bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </aside>
+    </section>
+
     <div class="startup__face" id="startupFace" aria-hidden="true">
       <video id="startupFaceVideo" src="assets/wake.webm" muted playsinline preload="auto" hidden></video>
       <img class="face-closed" id="startupFaceClosed" src="assets/face-closed.webp" alt="">
       <img class="face-open" id="startupFaceOpen" src="assets/face.webp" alt="">
+      <div class="face__reticle" aria-hidden="true"></div>
     </div>
-    <!-- 开场早期字标：与欢迎语同一个词，先在她睁眼前把品牌亮出来 -->
-    <div class="startup__mark" id="startupMark" aria-hidden="true">
-      <div class="mark__word"><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">S</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">t</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">e</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">p</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">C</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">o</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">d</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char mark__char">e</span></span></div>
-      <div class="mark__rule"></div>
-    </div>
-    <!-- 拉远镜头：镜头推近的片子倒着放。视频由 startup.js 按 assets/pull.meta.js 接入，
-         卡片的尺寸、位置和对位公式也都从那份元数据来 -->
+
     <div class="startup__pull" id="startupPull" hidden aria-hidden="true">
       <div class="startup__pull-frame">
         <video id="startupPullVideo" muted playsinline preload="auto"></video>
       </div>
+      <div class="pull__reticle" aria-hidden="true"></div>
     </div>
+
     <div class="startup__bridge" id="startupBridge" hidden aria-hidden="true"></div>
     <div class="startup__settle" id="startupSettle" hidden aria-hidden="true"></div>
+
     <div class="startup__welcome" id="startupWelcome" aria-hidden="true">
       <div class="welcome__brand" aria-label="StepCode"><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:0">S</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:1">t</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:2">e</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:3">p</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:4">C</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:5">o</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:6">d</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char" style="--i:7">e</span></span></div>
       <div class="welcome__line" aria-label="把想法写成代码"><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">把</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">想</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">法</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">写</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">成</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">代</span></span><span class="welcome__mask" aria-hidden="true"><span class="welcome__char">码</span></span></div>
       <span class="welcome__sweep" aria-hidden="true"></span>
     </div>
-    <button class="startup__skip" id="startupSkip" type="button" aria-label="跳过启动动画">跳过</button>
+
+    <footer class="startup__footer">
+      <span id="startupPhase">[ 00 / 00 ] BOOT</span>
+      <span class="startup__footer-line"><i id="startupFooterProgress"></i></span>
+      <span>STEPCODE / LOCAL ARCHIVE</span>
+    </footer>
+
+    <button class="startup__skip" id="startupSkip" type="button" aria-label="跳过启动动画">
+      <span>跳过</span>
+      <small>SKIP</small>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
   </div>
 
   <!-- 许可证名字用不换行空格连在一起，手机档折行时不会被拆开 -->
@@ -117,5 +269,6 @@
   <script src="assets/error.meta.js"></script>
   <script src="panel.js"></script>
   <script src="startup.js"></script>
+</div>
 </body>
 </html>

@@ -18,6 +18,7 @@ import atexit
 import base64
 import io
 import json
+import math
 import queue
 import os
 import re
@@ -44,6 +45,145 @@ SECRET_RE = re.compile(
     r"(#?token=[^\s\"'#&]+)|((?:token|secret|password|api[_-]?key)[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9._\-]{8,})",
     re.IGNORECASE,
 )
+
+STARTUP_VOICE_FILES = ("startup-1", "startup-2", "startup-3")
+# 五步协议里 step 和 voice 本来就会重复；只允许下面这些重复，并把它们的明细和先后一起钉住。
+STARTUP_MILESTONE_SEQUENCE = (
+    ("step", 0),
+    ("authorized", None),
+    ("voice", "startup-1"),
+    ("step", 1),
+    ("step", 2),
+    ("step", 3),
+    ("voice", "startup-2"),
+    ("step", 4),
+    ("voice", "startup-3"),
+    ("reveal", None),
+    ("handoff", None),
+    ("welcome", None),
+    ("workbench", None),
+    ("finished", None),
+)
+# 分镜按第一次开机的实测里程碑取时刻：五步、自动授权、揭幕、交棒、欢迎语、工作台入场。
+STORYBOARD_MILESTONES = (
+    ("step-1", "step", 0),
+    ("authorized", "authorized", None),
+    ("step-2", "step", 1),
+    ("step-3", "step", 2),
+    ("step-4", "step", 3),
+    ("step-5", "step", 4),
+    ("reveal", "reveal", None),
+    ("handoff", "handoff", None),
+    ("welcome", "welcome", None),
+    ("workbench", "workbench", None),
+)
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def startup_protocol_issues(startup) -> list[str]:
+    """核对五步开机协议的终态、三句配音时点和里程碑序列；返回空列表才算通过。"""
+    if not isinstance(startup, dict):
+        return ["缺少 window.stepStartup 读数"]
+
+    issues = []
+    if startup.get("protocolStep") != 4:
+        issues.append("protocolStep 应为 4（第五步），实际 {!r}".format(startup.get("protocolStep")))
+    if startup.get("authorized") is not True:
+        issues.append("authorized 应为 true，实际 {!r}".format(startup.get("authorized")))
+
+    milestones = startup.get("milestones")
+    if not isinstance(milestones, list) or not milestones:
+        issues.append("milestones 缺失或为空")
+    else:
+        counts = {}
+        keys = []
+        times = []
+        for index, item in enumerate(milestones):
+            if not isinstance(item, dict):
+                issues.append("milestones[{}] 不是对象".format(index))
+                continue
+            name = item.get("name")
+            if not isinstance(name, str):
+                issues.append("milestones[{}].name 不是字符串".format(index))
+                continue
+            counts[name] = counts.get(name, 0) + 1
+            if name == "step":
+                keys.append((name, item.get("index")))
+            elif name == "voice":
+                keys.append((name, item.get("file")))
+            else:
+                keys.append((name, None))
+            at = item.get("at")
+            if not _is_number(at) or at < 0:
+                issues.append("milestones[{}].at 不是非负有限数".format(index))
+                times.append(None)
+            else:
+                times.append(at)
+
+        expected_counts = {}
+        for name, _ in STARTUP_MILESTONE_SEQUENCE:
+            expected_counts[name] = expected_counts.get(name, 0) + 1
+        for name, expected in expected_counts.items():
+            if counts.get(name, 0) != expected:
+                issues.append("里程碑 {} 应为 {} 条，实际 {} 条".format(name, expected, counts.get(name, 0)))
+        unknown = sorted(set(counts) - set(expected_counts))
+        if unknown:
+            issues.append("出现未登记的里程碑：{}".format(", ".join(unknown)))
+        if keys != list(STARTUP_MILESTONE_SEQUENCE):
+            issues.append("里程碑明细或顺序不符：应为 {}，实际 {}".format(
+                list(STARTUP_MILESTONE_SEQUENCE), keys))
+        if len(times) == len(milestones) and all(at is not None for at in times):
+            if any(later < earlier for earlier, later in zip(times, times[1:])):
+                issues.append("milestones 时间戳乱序")
+
+    voice_at = startup.get("voiceAt")
+    if not isinstance(voice_at, dict):
+        issues.append("voiceAt 缺失或不是对象")
+    else:
+        values = []
+        for name in STARTUP_VOICE_FILES:
+            value = voice_at.get(name)
+            if not _is_number(value) or value < 0:
+                issues.append("voiceAt.{} 缺失或不是非负有限数".format(name))
+            else:
+                values.append(value)
+        if len(values) == len(STARTUP_VOICE_FILES) and not values[0] < values[1] < values[2]:
+            issues.append("三句配音时点必须严格递增：{}".format(values))
+    return issues
+
+
+def storyboard_targets(startup) -> list[dict]:
+    """从第一次开机的里程碑派生 8–10 个分镜目标；缺项或歧义时明确报错。"""
+    milestones = startup.get("milestones") if isinstance(startup, dict) else None
+    if not isinstance(milestones, list) or not milestones:
+        raise ValueError("第一次开机缺少 milestones，无法派生默认分镜")
+
+    targets = []
+    for label, name, detail in STORYBOARD_MILESTONES:
+        matches = []
+        for item in milestones:
+            if not isinstance(item, dict) or item.get("name") != name:
+                continue
+            if name == "step" and item.get("index") != detail:
+                continue
+            if name == "voice" and item.get("file") != detail:
+                continue
+            matches.append(item)
+        if len(matches) != 1:
+            raise ValueError("里程碑 {}（{}）需要恰好 1 条，实际 {} 条".format(label, name, len(matches)))
+        at = matches[0].get("at")
+        if not _is_number(at) or at < 0:
+            raise ValueError("里程碑 {} 的 at 不是非负有限数：{!r}".format(label, at))
+        targets.append({"label": label, "name": name, "at": int(round(at))})
+
+    if not 8 <= len(targets) <= 10:
+        raise ValueError("分镜目标数应为 8–10 个，实际 {} 个".format(len(targets)))
+    if any(later["at"] < earlier["at"] for earlier, later in zip(targets, targets[1:])):
+        raise ValueError("用于分镜的里程碑时间戳乱序：{}".format(targets))
+    return targets
 
 
 class StepCodeGone(RuntimeError):
@@ -190,6 +330,25 @@ def wait_for(predicate, timeout, label, interval=0.05):
     return None
 
 
+HOLO_FRAME_GEOMETRY_JS = r"""
+(() => {
+  const figure = document.querySelector("#stepchan-root .stage__figure");
+  const frame = document.querySelector("#stepchan-root .holo__frame");
+  if (!figure || !frame) return { ok: false, reason: "缺少角色画面框或全息舱外框" };
+  const read = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+  const before = read(figure);
+  const inlineDisplay = frame.style.display;
+  frame.style.display = "none";
+  const without = read(figure);
+  frame.style.display = inlineDisplay;
+  const round = (values) => values.map((value) => Math.round(value));
+  return {
+    ok: before.every((value, index) => Math.abs(value - without[index]) <= 0.01),
+    before: round(before), without: round(without), position: getComputedStyle(frame).position,
+  };
+})()
+"""
+
 FACTS_JS = r"""
 (() => {
   const html = document.documentElement;
@@ -230,7 +389,11 @@ FACTS_JS = r"""
     startupRunning: window.stepStartup ? window.stepStartup.running : null,
     startup: window.stepStartup ? {
       usePull: window.stepStartup.usePull, handoffStarted: window.stepStartup.handoffStarted,
+      committed: window.stepStartup.committed, protocolStep: window.stepStartup.protocolStep,
+      authorized: window.stepStartup.authorized,
       handoffAt: Math.round(window.stepStartup.handoffAt), finishedAt: Math.round(window.stepStartup.finishedAt),
+      milestones: Array.isArray(window.stepStartup.milestones) ? window.stepStartup.milestones.map((m) => ({ ...m })) : null,
+      voiceAt: window.stepStartup.voiceAt && typeof window.stepStartup.voiceAt === "object" ? { ...window.stepStartup.voiceAt } : null,
       wakeFailedMid: window.stepStartup.wakeFailedMid,
     } : null,
     anim: window.stepStartup && window.stepStartup.startedAt ? Math.round(performance.now() - window.stepStartup.startedAt) : null,
@@ -239,7 +402,8 @@ FACTS_JS = r"""
     stream: rect(".main > #stream"), streamInner: rect("#streamInner"), composer: rect("#composer"),
     composerZone: (() => { const c = document.querySelector("#composer"); return c && c.parentElement ? rect("#composer") && (() => { const r = c.parentElement.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), cls: String(c.parentElement.className).slice(0, 50) }; })() : null; })(),
     rightPanel: rect(".app > .right-panel"),
-    figure: rect("#stepchan-root .stage__figure"), credit: rect("#stepchan-root .credit"),
+    figure: rect("#stepchan-root .stage__figure"), figureVideo: rect("#stepchan-root #figureVideo"),
+    holoFrame: rect("#stepchan-root .holo__frame"), credit: rect("#stepchan-root .credit"),
     // 人物的包围盒和水印的位置：按素材元数据在画面框里占的比例，从画面框的矩形换算出来
     person: (() => {
       const el = document.querySelector("#stepchan-root .stage__figure"); const m = window.stepFigureMeta;
@@ -547,6 +711,8 @@ class Session:
 def brief(facts):
     if not facts:
         return "(读不到页面)"
+    if not isinstance(facts, dict):
+        return str(facts)
     layout = facts.get("layout") or {}
     return "theme={} state={} anim={}ms root不透明度={} inert={} show={} chatW={} figH={} gapLeft={} stairsLeft={}".format(
         facts.get("theme"), facts.get("state"), facts.get("anim"), facts.get("rootOpacity"), facts.get("rootInert"),
@@ -656,12 +822,27 @@ def flow_main() -> None:
     check(sampling["front"] != "loginwindow", "跑的时候屏幕没有锁着（锁着的话窗口不出帧、截图是旧帧）", str(sampling["front"]))
     f = sess.facts()
     startup = f.get("startup") or {}
-    check(startup.get("usePull") is True and startup.get("handoffStarted") is True
-          and startup.get("handoffAt", 0) > 0 and startup.get("finishedAt", 0) >= startup.get("handoffAt", 0),
-          "拉远片真的播完并交棒（不是走失败回落）", str(startup))
+    protocol_issues = startup_protocol_issues(startup)
+    check(not protocol_issues, "五步开机协议、授权、三句配音时点与里程碑顺序正确",
+          "；".join(protocol_issues) if protocol_issues else "5 步 / 自动授权 / 3 句配音 / 里程碑无意外重复或乱序")
+    handoff_at, finished_at = startup.get("handoffAt"), startup.get("finishedAt")
+    check(startup.get("committed") is True and startup.get("handoffStarted") is True
+          and _is_number(handoff_at) and handoff_at > 0 and _is_number(finished_at) and finished_at >= handoff_at,
+          "开机已提交并交棒（不依赖拉远素材）",
+          "committed={} handoffStarted={} handoffAt={} finishedAt={}".format(
+              startup.get("committed"), startup.get("handoffStarted"), handoff_at, finished_at))
+    say("拉远素材：usePull={}（仅记录，不作为新开机协议的成功前提）".format(startup.get("usePull")))
     voice = f.get("voice") or {}
     check(voice.get("lastPlayed") == "startup" and voice.get("lastResult") in ("playing", "ended", "stopped"),
           "开机配音实际播放（不是被自动播放策略拦下）", str(voice))
+    try:
+        storyboard_specs = storyboard_targets(startup)
+    except ValueError as exc:
+        check(False, "从第一次开机里程碑派生分镜", str(exc))
+        storyboard_specs = []
+    else:
+        check(8 <= len(storyboard_specs) <= 10, "分镜从第一次开机派生 8–10 个目标",
+              str([(item["label"], item["at"]) for item in storyboard_specs]))
     time.sleep(0.8)
     f = sess.facts()
     sess.shot("09-resident")
@@ -674,7 +855,11 @@ def flow_main() -> None:
     if f["layout"] and f["layout"]["show"]:
         main, comp, fig = f["main"], f["composer"], f["figure"]
         person, mark = f["person"], f["watermark"]
-        say("  画面框={} 人物={} 水印={}".format(fig, person, mark))
+        say("  画面框={} 视频={} 全息舱外框={} 人物={} 水印={}".format(
+            fig, f["figureVideo"], f["holoFrame"], person, mark))
+        check(f["figureVideo"] == fig, "常驻视频与角色画面框同矩形", "video={} figure={}".format(f["figureVideo"], fig))
+        holo_geometry = sess.ev(HOLO_FRAME_GEOMETRY_JS, timeout=4.0)
+        check(bool(holo_geometry and holo_geometry.get("ok")), "全息舱外框不改变角色画面框矩形", str(holo_geometry))
         check(bool(person) and person["x"] >= comp["x"] + comp["w"] + 4, "人物整个在对话列右边（至少留 4）",
               "对话列右边 {} 人物左边 {}".format(comp["x"] + comp["w"], person and person["x"]))
         check(bool(person) and person["x"] + person["w"] <= f["vp"]["w"] - 4 and person["y"] + person["h"] <= f["vp"]["h"],
@@ -723,7 +908,8 @@ def flow_main() -> None:
           "出错配音实际播放", str(voice))
     check(bool(wait_for(state_is("idle"), 8, "回待机（出错后）")), "出错后回待机", "")
 
-    # 分镜：每个时刻各重播一遍，到点截一张再跳过。顺带验「点重播会重播」「Escape 能跳过」「跳过后宿主界面可见」
+    # 分镜：时刻取自第一次开机的 milestones；每个目标各重播一遍，到实测时刻截一张再跳过。
+    # 顺带验「点重播会重播」「Escape 能跳过」「跳过后宿主界面可见」。
     def escape():
         sess.ev("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); true")
         return wait_for(sess.startup_over, 4, "Escape 跳过")
@@ -731,19 +917,30 @@ def flow_main() -> None:
     storyboard = []
 
     def run_storyboard():
-        for target in (700, 1600, 3000, 5350, 5900, 7000, 9200, 10200, 12500, 14700, 15400):
+        for index, spec in enumerate(storyboard_specs, 1):
+            target = spec["at"]
             sess.ev("document.getElementById('startupReplay').click(); true")
             started = wait_for(sess.startup_running, 3, "重播开始")
-            if target == 700:
+            if index == 1:
                 check(bool(started), "点重播 → 开机动画重播", "")
-                mid = sess.facts()
-                check(bool(mid) and mid.get("isStarting") and mid.get("opening") is True and mid.get("rootOpacity") == "0", "重播时宿主界面让位、阶梯铺满", "")
-            wait_for(lambda: (lambda a: a is not None and a >= target)(sess.anim_ms()), 30, "动画走到 {}ms".format(target))
-            path = sess.shot("sb-{:05d}ms".format(target))
-            before, after = sess.last_shot_anim
-            row = (target, before, after, path.name if path else None)
-            storyboard.append(row)
-            say("  分镜：目标 {}ms，截到 {}ms，{}".format(*row))
+                mid = wait_for(lambda: (lambda f: bool(f) and f.get("isStarting")
+                                        and f.get("opening") is True and f.get("rootInert") is True
+                                        and f.get("startupHidden") is False)(sess.facts()),
+                               5, "重播布局让位")
+                check(bool(mid), "重播时宿主界面让位、阶梯铺满", brief(mid))
+            reached = wait_for(lambda: (lambda a: a is not None and a >= target)(sess.anim_ms()),
+                               30, "重播走到里程碑 {}（{}ms）".format(spec["label"], target))
+            if reached is None:
+                check(False, "重播走到里程碑 {}（{}ms）".format(spec["label"], target), "动画时钟 {}ms".format(sess.anim_ms()))
+                return
+            path = sess.shot("sb-{:02d}-{}-{:05d}ms".format(index, spec["label"], target))
+            before, after = getattr(sess, "last_shot_anim", (None, None))
+            storyboard.append({
+                "label": spec["label"], "name": spec["name"], "at": target,
+                "before": before, "after": after, "shot": path.name if path else None,
+            })
+            say("  分镜：{} {}ms，截图前 {}ms、后 {}ms，{}".format(
+                spec["label"], target, before, after, path.name if path else "(没拿到)"))
             if not escape():
                 return
             time.sleep(0.25)
@@ -752,9 +949,9 @@ def flow_main() -> None:
         run_storyboard()
     except StepCodeGone as exc:
         check(False, "分镜全程 StepCode 都在", "{}；此刻最前面的应用是 {}".format(exc, frontmost_app()))
-    slow = [row for row in storyboard if row[2] is not None and row[1] is not None and row[2] - row[1] > 1200]
+    slow = [row for row in storyboard if row["after"] is not None and row["before"] is not None and row["after"] - row["before"] > 1200]
     check(not slow, "每张分镜截图时动画没有卡住（截图前后的动画时钟相差不超过 1.2 秒）",
-          str([(row[0], row[1], row[2]) for row in slow]))
+          str([(row["label"], row["before"], row["after"]) for row in slow]))
     (run_dir / "storyboard.json").write_text(json.dumps(storyboard, ensure_ascii=False), encoding="utf-8")
     if sess.gone():
         sess.close()
@@ -768,7 +965,10 @@ def flow_main() -> None:
         sys.exit(1)
     f = sess.facts()
     check(bool(f) and f.get("rootOpacity") == "1" and not f.get("isStarting"), "Escape 跳过后宿主界面可见", brief(f))
-    check(len([row for row in storyboard if row[3]]) == 11, "分镜 11 张都拿到了", str([row[:3] for row in storyboard if not row[3]]))
+    expected_shots = len(storyboard_specs)
+    check(expected_shots > 0 and len([row for row in storyboard if row["shot"]]) == expected_shots,
+          "分镜 {} 张都拿到了".format(expected_shots),
+          str([(row["label"], row["at"]) for row in storyboard if not row["shot"]]))
     check(sess.locked_shots == 0, "截图时屏幕都没有锁着", "{} 张不可信".format(sess.locked_shots))
 
     # 宿主自己改主题：写回浅色要被当场改回深色；宿主改成深色后，拆背景板要还回深色而不是挂载时的旧值
@@ -979,8 +1179,10 @@ def flow_first() -> None:
         image = Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB")
         small = image.resize((64, 36))
         pixels = list(small.getdata())
-        mean = sum(0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in pixels) / len(pixels)
-        report.append((index, stamp, round(mean, 1), image.size))
+        luminance = [0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in pixels]
+        mean = sum(luminance) / len(luminance)
+        stddev = (sum((value - mean) ** 2 for value in luminance) / len(luminance)) ** .5
+        report.append((index, stamp, round(mean, 1), image.size, round(stddev, 1)))
         if index < 14 or index == len(frames) - 1:
             (frames_dir / "frame-{:02d}.jpg".format(index)).write_bytes(base64.b64decode(data))
     say("最初 {:.1f} 秒共 {} 帧（序号, 合成器时间戳, 平均亮度 0–255, 尺寸）：".format(3.5, len(frames)))
@@ -989,8 +1191,12 @@ def flow_first() -> None:
     if report:
         first = report[0]
         # attach 之前 StepCode 可能已经画出它自己的原生加载页（不是主界面）；主界面永远不该亮出来。
-        # 原生加载页是深色底 + 一个小 spinner，平均亮度约 24；主界面亮起来会远高于 30。
-        check(first[2] < 30, "第一帧没有露出宿主主界面（允许 StepCode 原生加载页）", "第一帧平均亮度 {}".format(first[2]))
+        # 原生加载页可能是深色底 + spinner，也可能是白底 + spinner；后者几乎纯白，标准差很低。
+        first = report[0]
+        native_dark = first[2] < 30
+        native_light = first[2] > 250 and first[4] < 2
+        check(native_dark or native_light, "第一帧没有露出宿主主界面（允许 StepCode 原生加载页）",
+              "第一帧平均亮度 {} 标准差 {}".format(first[2], first[4]))
         (run_dir / "frames.json").write_text(json.dumps(report), encoding="utf-8")
 
     def mount_status():

@@ -25,5 +25,28 @@
       "instruction": "温柔但有精神，像可靠的助手；平稳亲切，不要太甜。",
       "speed": 0.96
     }
+  ],
+  "startupSequence": [
+    {
+      "name": "startup-1",
+      "file": "startup-sequence/startup-1.wav",
+      "text": "访问许可已确认。",
+      "instruction": "温柔但有精神，像可靠的助手；平稳亲切，不要太甜。稍带系统播报感，清晰克制。",
+      "speed": 0.96
+    },
+    {
+      "name": "startup-2",
+      "file": "startup-sequence/startup-2.wav",
+      "text": "工作区准备就绪。",
+      "instruction": "温柔但有精神，像可靠的助手；平稳亲切，不要太甜。稍带系统播报感，平稳清楚，不夸张。",
+      "speed": 0.96
+    },
+    {
+      "name": "startup-3",
+      "file": "startup-sequence/startup-3.wav",
+      "text": "Step Code，把想法写成代码。",
+      "instruction": "温柔但有精神，像可靠的助手；平稳亲切，不要太甜。作为品牌欢迎语，亲切自然，句尾收稳。",
+      "speed": 0.96
+    }
   ]
 }

@@ -46,7 +46,16 @@
   const voiceBase = voiceConf
     ? (voiceConf.enabled === false ? "" : String(voiceConf.base || ""))
     : "../audio/";
-  const voiceNames = ["startup", "done", "error"];
+  const voiceNames = ["startup", "startup-1", "startup-2", "startup-3", "done", "error"];
+  const voiceFiles = {
+    startup: "startup.wav",
+    "startup-1": "startup-sequence/startup-1.wav",
+    "startup-2": "startup-sequence/startup-2.wav",
+    "startup-3": "startup-sequence/startup-3.wav",
+    done: "done.wav",
+    error: "error.wav",
+  };
+  const publicVoiceName = (name) => name.startsWith("startup-") ? "startup" : name;
   const voiceAudios = new Map();
   let voiceCurrent = null;
   let voiceLastPlayed = null;
@@ -59,8 +68,8 @@
     audio.preload = "auto";
     // file:// 不走 CORS；http(s) 显式匿名，兼容注入页与素材服务不同源。
     if (/^https?:$/.test(location.protocol)) audio.crossOrigin = "anonymous";
-    audio.src = voiceBase + name + ".wav";
-    const entry = { name, audio, attempt: 0 };
+    audio.src = voiceBase + voiceFiles[name];
+    const entry = { name, publicName: publicVoiceName(name), audio, attempt: 0 };
     audio.addEventListener("playing", () => {
       if (voiceCurrent === entry && entry.attempt === voiceAttempt) voiceLastResult = "playing";
     });
@@ -98,7 +107,7 @@
   function playVoice(name) {
     if (voiceDisposed || !voiceBase || !voiceNames.includes(name)) return Promise.resolve(false);
     stopVoice();
-    voiceLastPlayed = name;
+    voiceLastPlayed = publicVoiceName(name);
     const entry = voiceAudios.get(name);
     if (!entry) {
       voiceLastResult = "error";
@@ -142,7 +151,7 @@
     play: playVoice,
     stop: stopVoice,
     dispose: disposeVoice,
-    get current() { return voiceCurrent ? voiceCurrent.name : null; },
+    get current() { return voiceCurrent ? voiceCurrent.publicName : null; },
     get lastPlayed() { return voiceLastPlayed; },
     get lastResult() { return voiceLastResult; },
   };
@@ -786,6 +795,8 @@
     const phases = stateRoot.dataset.state === state ? [] : stairPhases();
     stateRoot.dataset.state = state;
     if (statusText) statusText.textContent = STATUS_TEXT[state];
+    const holoState = document.querySelector(".holo__state-value");
+    if (holoState) holoState.textContent = STATUS_TEXT[state];
     for (const button of stateButtons) button.setAttribute("aria-pressed", String(button.dataset.state === state));
     restoreStairPhases(phases);
   }
